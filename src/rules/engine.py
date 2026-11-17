@@ -77,19 +77,21 @@ def scan_rules_fallback(clauses: list[dict]) -> list[dict]:
             })
     return fallback_risks
 
-#  给合规检查用的兜底规则
-def scan_compliance_fallback(raw_text: str) -> tuple[list[str], list[str]]:
+# 给合规 Agent 使用的确定性必备条款检查，也是 LangChain tool 的复用核心
+def check_required_clauses(raw_text: str) -> list[str]:
     missing = []
-    issues = []
-    # 简单的查漏补缺
     if "争议解决" not in raw_text and "法院" not in raw_text and "仲裁" not in raw_text:
         missing.append("争议解决方式")
     if "保密" not in raw_text:
         missing.append("保密条款")
     if "解除" not in raw_text and "终止" not in raw_text:
         missing.append("合同解除与终止条款")
-        
-    return missing, issues
+    return missing
+
+
+# 给合规检查用的兜底规则
+def scan_compliance_fallback(raw_text: str) -> tuple[list[str], list[str]]:
+    return check_required_clauses(raw_text), []
 
 # 3. 给建议生成用的兜底字典
 def generate_suggestions_fallback(risks: list[dict]) -> list[dict]:

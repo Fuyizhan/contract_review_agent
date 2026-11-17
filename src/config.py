@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     # 上传目录
     UPLOAD_DIR: str = "./uploads"
 
+    # 法律知识 RAG / MCP
+    LEGAL_MCP_URL: str = "http://localhost:8765/mcp"
+    LEGAL_MCP_HOST: str = "0.0.0.0"
+    LEGAL_MCP_PORT: int = 8765
+    CHROMA_PERSIST_DIR: str = "./data/chroma"
+    KNOWLEDGE_DATA_DIR: str = "./data/knowledge"
+    EMBEDDING_MODEL: str = "BAAI/bge-small-zh-v1.5"
+
     # 告诉 Pydantic Settings 去读取项目根目录下的 .env 文件
     model_config = SettingsConfigDict(
         env_file=".env", 

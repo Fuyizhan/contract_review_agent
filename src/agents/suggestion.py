@@ -1,6 +1,8 @@
 from langchain_core.messages import SystemMessage, HumanMessage
-from src.agents.llm_utils import get_llm, structured_llm_call
+from src.agents.llm_utils import get_llm
 from src.agents.schemas import SuggestionResult
+from src.agents.tool_loader import get_tools_for_agent
+from src.agents.tool_runner import structured_llm_call_with_tools
 from src.rules.engine import generate_suggestions_fallback
 
 SUGGESTION_PROMPT = """你是一个资深的企业法务顾问。
@@ -16,6 +18,7 @@ SUGGESTION_PROMPT = """你是一个资深的企业法务顾问。
 - 生成的 `suggestion.priority` 必须与它对应的【风险等级】或【合规严重度】保持一致！
   （例如：针对 high 级风险提出的修改建议，其 priority 必须也是 high）。
 - 请针对给定的问题给出具体的修改建议，不要长篇大论。
+- 你可以调用 search_clause_template 检索内部条款模板。引用必须完全来自工具返回结果，不得编造来源。
 
 【输出要求】
 你必须只输出一个合法的 json 对象，不要包含任何 Markdown 标记。格式如下：
@@ -25,11 +28,21 @@ SUGGESTION_PROMPT = """你是一个资深的企业法务顾问。
       "target": "针对哪个条款或问题",
       "issue": "简述问题",
       "suggestion": "提供具体的修改后的文本或补充条款",
-      "priority": "high"
+      "priority": "high",
+      "citations": [
+        {
+          "source_id": "工具返回的 source_id",
+          "source": "来源名称",
+          "article": "模板编号",
+          "title": "来源标题",
+          "excerpt": "工具返回的原文片段",
+          "knowledge_type": "template"
+        }
+      ]
     }
   ]
 }
-请给出切实可行、符合中国法律规范的修改建议。"""
+没有可引用模板时 citations 返回空列表。请给出切实可行、符合中国法律规范的修改建议。"""
 
 class SuggestionAgent:
     def __init__(self):
@@ -47,7 +60,8 @@ class SuggestionAgent:
             return {"suggestions": [], "progress": 1.0}
 
         all_suggestions = []
-        degrade_warnings = []
+        tools, tool_warnings = await get_tools_for_agent("suggestion")
+        degrade_warnings = list(tool_warnings)
         
         # 1. 处理风险（每 5 个风险分一批，因为生成建议的 Prompt 比较长）
         batch_size = 10
@@ -61,12 +75,21 @@ class SuggestionAgent:
             ]
             
             try:
-                result = await structured_llm_call(self.llm, messages, SuggestionResult)
+                outcome = await structured_llm_call_with_tools(
+                    self.llm,
+                    messages,
+                    SuggestionResult,
+                    tools,
+                )
+                result = outcome.output
                 all_suggestions.extend([s.model_dump() for s in result.suggestions])
+                degrade_warnings.extend(outcome.warnings)
                 print(f"   ✅ 第 {i//batch_size + 1} 批风险建议生成完成")
             except Exception as e:
                 print(f"   ⚠️ [降级触发] 第 {i//batch_size + 1} 批大模型失败，启用模板兜底: {e}")
                 fallback_sugs = generate_suggestions_fallback(batch_risks)
+                for suggestion in fallback_sugs:
+                    suggestion.setdefault("citations", [])
                 all_suggestions.extend(fallback_sugs)
                 
                 degrade_warnings.append(f"修改建议第 {i//batch_size + 1} 批降级：大模型不可用。")
@@ -81,8 +104,15 @@ class SuggestionAgent:
                 HumanMessage(content=f"请根据以下合规问题生成修改建议：\n\n{context}")
             ]
             try:
-                result = await structured_llm_call(self.llm, messages, SuggestionResult)
+                outcome = await structured_llm_call_with_tools(
+                    self.llm,
+                    messages,
+                    SuggestionResult,
+                    tools,
+                )
+                result = outcome.output
                 all_suggestions.extend([s.model_dump() for s in result.suggestions])
+                degrade_warnings.extend(outcome.warnings)
                 print(f"   ✅ 合规与缺失条款建议生成完成")
             except Exception as e:
                 print(f"   ⚠️ [降级触发] 合规建议大模型失败，跳过模板生成: {e}")

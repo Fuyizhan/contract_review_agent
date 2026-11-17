@@ -1,0 +1,10 @@
+{"source_id":"template_payment_01","source":"内部合同模板库","article":"TPL-PAY-01","title":"付款与发票条款","text":"甲方应在收到合法有效发票及约定交付材料后【N】个工作日内支付合同价款。付款节点应与验收、交付或服务完成情况明确对应。","knowledge_type":"template","category":"payment"}
+{"source_id":"template_liability_01","source":"内部合同模板库","article":"TPL-LIA-01","title":"违约责任条款","text":"任一方违反本合同约定，应承担继续履行、补救及赔偿损失等责任。违约金比例应与可预见损失相匹配，并设置合理上限。","knowledge_type":"template","category":"liability"}
+{"source_id":"template_confidentiality_01","source":"内部合同模板库","article":"TPL-CON-01","title":"保密条款","text":"双方对履约过程中知悉的商业秘密及未公开信息负有保密义务，未经披露方书面同意不得向第三方披露，保密期限为合同终止后【N】年。","knowledge_type":"template","category":"confidentiality"}
+{"source_id":"template_termination_01","source":"内部合同模板库","article":"TPL-TER-01","title":"合同解除条款","text":"一方严重违约并在收到书面催告后【N】日内仍未纠正的，守约方有权解除合同，并要求违约方赔偿因此产生的实际损失。","knowledge_type":"template","category":"termination"}
+{"source_id":"template_dispute_01","source":"内部合同模板库","article":"TPL-DIS-01","title":"争议解决条款","text":"因本合同产生的争议，双方应先行协商；协商不成的，提交【约定法院或仲裁机构】处理。诉讼或仲裁期间，不影响其他条款继续履行。","knowledge_type":"template","category":"dispute_resolution"}
+{"source_id":"template_ip_01","source":"内部合同模板库","article":"TPL-IP-01","title":"知识产权归属条款","text":"双方应明确既有知识产权、履行过程中新产生成果及交付物的权利归属、许可范围和使用限制，避免权属约定不明。","knowledge_type":"template","category":"intellectual_property"}
+{"source_id":"template_force_majeure_01","source":"内部合同模板库","article":"TPL-FOR-01","title":"不可抗力条款","text":"因不可抗力不能履行合同的一方应及时通知对方，并在合理期限内提供证明；双方应根据影响程度协商延期履行或解除合同。","knowledge_type":"template","category":"force_majeure"}
+{"source_id":"template_data_01","source":"内部合同模板库","article":"TPL-DAT-01","title":"数据与信息安全条款","text":"处理对方数据的一方应遵守适用法律法规，仅按约定目的和范围处理数据，采取必要安全措施，并在合同终止后按约定删除或返还数据。","knowledge_type":"template","category":"data_protection"}
+{"source_id":"template_notice_01","source":"内部合同模板库","article":"TPL-NOT-01","title":"通知与送达条款","text":"双方应约定有效联系人、地址、邮箱及变更通知方式。按约定地址发出的书面通知在合理期限后视为送达。","knowledge_type":"template","category":"notice"}
+{"source_id":"template_delivery_01","source":"内部合同模板库","article":"TPL-DEL-01","title":"交付与验收条款","text":"交付物、交付时间、验收标准、验收期限及不合格处理方式应明确。未在约定期限内提出异议的验收规则应依法合理设置。","knowledge_type":"template","category":"delivery"}

@@ -1,6 +1,35 @@
 import { useState, useEffect } from 'react';
 import api from './api';
 
+function CitationList({ citations }) {
+  if (!citations?.length) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="mb-2 text-xs font-bold text-slate-600">参考依据</p>
+      <div className="space-y-2">
+        {citations.map((citation, index) => (
+          <div key={`${citation.source_id || 'citation'}-${index}`} className="text-xs text-slate-600">
+            <span className="font-semibold text-slate-800">
+              {citation.source || '未知来源'}
+              {citation.article ? ` · ${citation.article}` : ''}
+            </span>
+            {citation.title && <span className="ml-1">({citation.title})</span>}
+            {citation.excerpt && <p className="mt-1 leading-5">{citation.excerpt}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function normalizeComplianceIssue(issue) {
+  if (typeof issue === 'string') {
+    return { description: issue, citations: [] };
+  }
+  return { description: issue?.description || '', citations: issue?.citations || [] };
+}
+
 function App() {
   // === 状态管理 ===
   const [token, setToken] = useState(localStorage.getItem('token') || '');
@@ -197,8 +226,32 @@ function App() {
                       </span>
                     </div>
                     <p className="text-gray-800">{r.description}</p>
+                    <CitationList citations={r.citations} />
                   </div>
                 ))}
+              </div>
+            </div>
+
+            {/* 合规检查 */}
+            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
+              <h3 className="text-xl font-bold text-gray-800 mb-6">⚖️ 合规检查 <span className="bg-amber-100 text-amber-700 text-sm py-1 px-3 rounded-full ml-2">{reportData.compliance_issues?.length || 0}</span></h3>
+              <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+                <span className="font-bold">缺失必备条款：</span>
+                {reportData.missing_clauses?.length ? reportData.missing_clauses.join('、') : '无'}
+              </div>
+              <div className="space-y-4">
+                {reportData.compliance_issues?.map((rawIssue, index) => {
+                  const issue = normalizeComplianceIssue(rawIssue);
+                  return (
+                    <div key={index} className="rounded-xl border-l-4 border-amber-500 bg-amber-50/50 p-4">
+                      <p className="text-gray-800">{issue.description}</p>
+                      <CitationList citations={issue.citations} />
+                    </div>
+                  );
+                })}
+                {!reportData.compliance_issues?.length && (
+                  <p className="text-sm text-gray-500">未发现明显合规问题。</p>
+                )}
               </div>
             </div>
 
@@ -219,6 +272,7 @@ function App() {
                     <span className={`inline-block px-3 py-1 text-xs font-bold rounded-full ${s.priority === 'high' ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600'}`}>
                       优先级: {s.priority.toUpperCase()}
                     </span>
+                    <CitationList citations={s.citations} />
                   </div>
                 ))}
               </div>

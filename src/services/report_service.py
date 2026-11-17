@@ -1,6 +1,26 @@
 # src/services/report_service.py
 from fpdf import FPDF
 
+
+def _citation_label(citation: dict) -> str:
+    source = citation.get("source") or "未知来源"
+    article = citation.get("article") or citation.get("title") or ""
+    excerpt = citation.get("excerpt") or ""
+    return f"{source} {article}".strip() + (f"：{excerpt}" if excerpt else "")
+
+
+def _render_citations(pdf: FPDF, citations: list[dict]) -> None:
+    if not citations:
+        return
+    pdf.set_font_size(9)
+    pdf.set_text_color(90, 90, 90)
+    pdf.multi_cell(0, 5, "参考依据：", new_x="LMARGIN", new_y="NEXT")
+    for citation in citations:
+        pdf.multi_cell(0, 5, f"  - {_citation_label(citation)}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_font_size(12)
+
+
 def generate_pdf_report(review_data: dict) -> bytes:
     """根据审查数据生成 PDF 报告，返回二进制流。"""
     
@@ -54,6 +74,7 @@ def generate_pdf_report(review_data: dict) -> bytes:
             desc = r.get("description", "")
             # 使用 multi_cell 支持自动换行
             pdf.multi_cell(0, 8, f"[{level}] {desc}", new_x="LMARGIN", new_y="NEXT")
+            _render_citations(pdf, r.get("citations") or [])
     pdf.ln(5)
 
     # --- 合规检查 ---
@@ -68,8 +89,15 @@ def generate_pdf_report(review_data: dict) -> bytes:
     if not issues:
         pdf.multi_cell(0, 8, "  未发现合规问题。", new_x="LMARGIN", new_y="NEXT")
     else:
-        for i in issues:
-            pdf.multi_cell(0, 8, f"  - {i}", new_x="LMARGIN", new_y="NEXT")
+        for issue in issues:
+            if isinstance(issue, str):
+                description = issue
+                citations = []
+            else:
+                description = issue.get("description", "")
+                citations = issue.get("citations") or []
+            pdf.multi_cell(0, 8, f"  - {description}", new_x="LMARGIN", new_y="NEXT")
+            _render_citations(pdf, citations)
     pdf.ln(5)
 
     # --- 修改建议 ---
@@ -85,6 +113,7 @@ def generate_pdf_report(review_data: dict) -> bytes:
             pdf.multi_cell(0, 8, f"问题：{s.get('issue', '')}", new_x="LMARGIN", new_y="NEXT")
             pdf.multi_cell(0, 8, f"建议：{s.get('suggestion', '')}", new_x="LMARGIN", new_y="NEXT")
             pdf.multi_cell(0, 8, f"优先级：{s.get('priority', 'medium')}", new_x="LMARGIN", new_y="NEXT")
+            _render_citations(pdf, s.get("citations") or [])
             pdf.ln(3)
 
     # 4. 输出为字节流 (bytes)

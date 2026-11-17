@@ -1,6 +1,6 @@
 """数据库 CRUD 操作。"""
 from __future__ import annotations
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import UserRecord, ReviewRecord, ClauseRecord
@@ -38,7 +38,7 @@ async def create_review(db: AsyncSession, user_id: str, filename: str, doc_path:
 
 
 async def get_review_by_id(db: AsyncSession, review_id: str) -> ReviewRecord | None:
-    # 【修改这里】加上 .options(selectinload(ReviewRecord.clauses))
+    """按 ID 查询审查记录（后台流水线使用，不做用户过滤）。"""
     stmt = (
         select(ReviewRecord)
         .options(selectinload(ReviewRecord.clauses))
@@ -46,6 +46,47 @@ async def get_review_by_id(db: AsyncSession, review_id: str) -> ReviewRecord | N
     )
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def get_review_by_id_for_user(
+    db: AsyncSession, review_id: str, user_id: str
+) -> ReviewRecord | None:
+    """按 ID 和用户查询审查记录，避免越权访问。"""
+    stmt = (
+        select(ReviewRecord)
+        .options(selectinload(ReviewRecord.clauses))
+        .where(ReviewRecord.id == review_id, ReviewRecord.user_id == user_id)
+    )
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def list_reviews_for_user(
+    db: AsyncSession,
+    user_id: str,
+    page: int,
+    page_size: int,
+    status: str | None = None,
+) -> tuple[list[ReviewRecord], int]:
+    """分页查询当前用户的历史审查记录，不加载 clauses 关系。"""
+    conditions = [ReviewRecord.user_id == user_id]
+    if status:
+        conditions.append(ReviewRecord.status == status)
+
+    total_result = await db.execute(
+        select(func.count()).select_from(ReviewRecord).where(*conditions)
+    )
+    total = int(total_result.scalar_one())
+
+    stmt = (
+        select(ReviewRecord)
+        .where(*conditions)
+        .order_by(ReviewRecord.created_at.desc(), ReviewRecord.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    result = await db.execute(stmt)
+    return list(result.scalars().all()), total
 
 
 async def update_review_progress(

@@ -8,9 +8,24 @@ from langchain_core.messages import BaseMessage
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 import openai
 
+class DeepSeekChatOpenAI(ChatOpenAI):
+    """兼容 DeepSeek 的结构化输出模型。
+
+    LangGraph 的结构化响应节点默认调用 json_schema；DeepSeek 当前更稳定地支持
+    json_mode，因此统一覆盖默认参数，同时保留原生 tool calling 能力。
+    """
+
+    def with_structured_output(self, schema=None, *, method=None, **kwargs):
+        return super().with_structured_output(
+            schema,
+            method=method or "json_mode",
+            **kwargs,
+        )
+
+
 def get_llm() -> ChatOpenAI:
     # 设置超时时间为 60 秒
-    return ChatOpenAI(
+    return DeepSeekChatOpenAI(
         api_key=settings.LLM_API_KEY,
         base_url=settings.LLM_BASE_URL,
         model=settings.LLM_MODEL,

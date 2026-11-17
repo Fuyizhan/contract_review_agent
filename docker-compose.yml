@@ -15,6 +15,17 @@ services:
       timeout: 5s
       retries: 5
 
+  legal-mcp:
+    build: .
+    command: ["python", "-m", "src.mcp_server.legal_server"]
+    environment:
+      - CHROMA_PERSIST_DIR=/app/data/chroma
+      - KNOWLEDGE_DATA_DIR=/app/data/knowledge
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+    volumes:
+      - chroma_data:/app/data/chroma
+      - hf_cache:/root/.cache/huggingface
+
   backend:
     build: .
     environment:
@@ -25,11 +36,14 @@ services:
       - LLM_BASE_URL=${LLM_BASE_URL}
       - LLM_MODEL=${LLM_MODEL}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - LEGAL_MCP_URL=http://legal-mcp:8765/mcp
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy # 必须等 db 健康才启动
+      legal-mcp:
+        condition: service_started
     volumes:
       - ./uploads:/app/uploads # 挂载文件目录，防止容器重启文件丢失
 
@@ -42,3 +56,5 @@ services:
 
 volumes:
   pgdata:
+  chroma_data:
+  hf_cache:

@@ -1,7 +1,9 @@
 # src/agents/risk_identification.py
 from langchain_core.messages import SystemMessage, HumanMessage
-from src.agents.llm_utils import get_llm, structured_llm_call
+from src.agents.llm_utils import get_llm
 from src.agents.schemas import RiskIdentifyResult
+from src.agents.tool_loader import get_tools_for_agent
+from src.agents.tool_runner import structured_llm_call_with_tools
 from src.rules.engine import scan_rules_fallback
 
 RISK_PROMPT = """你是一个严格的企业法务风控专家。
@@ -13,6 +15,7 @@ RISK_PROMPT = """你是一个严格的企业法务风控专家。
 3. 关键条款是否缺失保护（如：没有明确的争议解决方式）。
 4. 对于 liability（违约/责任）和 payment（付款）类条款，请重点审查其金额比例、付款节点和违约后果是否公平合理。
 
+你可以调用 search_legal_basis 工具检索法条依据。引用必须完全来自工具返回结果，不得编造 source_id、法条编号或来源片段。
 如果条款完全合法合规且公平，请不要强行编造风险，返回空列表即可。
 
 【输出格式】
@@ -21,10 +24,21 @@ RISK_PROMPT = """你是一个严格的企业法务风控专家。
   "risk_findings": [
     {
       "risk_level": "high",
-      "description": "具体的风险描述，说明为什么存在风险"
+      "description": "具体的风险描述，说明为什么存在风险",
+      "citations": [
+        {
+          "source_id": "工具返回的 source_id",
+          "source": "来源名称",
+          "article": "法条编号",
+          "title": "来源标题",
+          "excerpt": "工具返回的原文片段",
+          "knowledge_type": "legal"
+        }
+      ]
     }
   ]
 }
+如果没有可引用依据，citations 返回空列表。
 """
 
 class RiskIdentificationAgent:
@@ -41,7 +55,8 @@ class RiskIdentificationAgent:
         # 把条款每 10 条分成一组，防止一次发太多
         batch_size = 10
         all_risks = []
-        degrade_warnings = []
+        tools, tool_warnings = await get_tools_for_agent("risk")
+        degrade_warnings = list(tool_warnings)
 
         for i in range(0, len(clauses), batch_size):
             batch_clauses = clauses[i : i + batch_size]
@@ -53,13 +68,22 @@ class RiskIdentificationAgent:
             ]
             
             try:
-                result = await structured_llm_call(self.llm, messages, RiskIdentifyResult)
+                outcome = await structured_llm_call_with_tools(
+                    self.llm,
+                    messages,
+                    RiskIdentifyResult,
+                    tools,
+                )
+                result = outcome.output
                 all_risks.extend([r.model_dump() for r in result.risk_findings])
+                degrade_warnings.extend(outcome.warnings)
                 print(f"   ✅ 第 {i//batch_size + 1} 批发现 {len(result.risk_findings)} 个风险")
             except Exception as e:
                 print(f"   ⚠️ [降级触发] 第 {i//batch_size + 1} 批大模型失败，启用规则兜底: {e}")
                 # 【修改】只对当前这一批 batch_clauses 进行规则扫描
                 fallback_risks = scan_rules_fallback(batch_clauses)
+                for risk in fallback_risks:
+                    risk.setdefault("citations", [])
                 all_risks.extend(fallback_risks)
                 degrade_warnings.append(f"风险识别第 {i//batch_size + 1} 批降级：大模型不可用。")
                 # 注意这里没有 return，而是 continue 让循环继续

@@ -4,3 +4,4 @@ test.db
 .env
 __pycache__
 contract_review.db
+data/chroma

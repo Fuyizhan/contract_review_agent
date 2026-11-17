@@ -1,11 +1,23 @@
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, BackgroundTasks, Response
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.api.schemas.review import TaskResponse, ReviewDetailResponse
+from src.api.schemas.review import (
+    ReviewDetailResponse,
+    ReviewHistoryItem,
+    ReviewHistoryResponse,
+    TaskResponse,
+)
 from src.api.auth.dependencies import get_current_user
 from src.db.session import get_db
 import src.db.session as db_session
-from src.db.models import UserRecord, ClauseRecord
-from src.db.crud import create_review, get_review_by_id
+from src.db.models import UserRecord
+from src.db.crud import (
+    create_review,
+    get_review_by_id,
+    get_review_by_id_for_user,
+    list_reviews_for_user,
+)
 from src.pipeline.graph import review_pipeline 
 from src.services.report_service import generate_pdf_report
 from src.services.document_parser import document_parser
@@ -87,6 +99,45 @@ async def upload_review(
     
     return TaskResponse(review_id=review.id, status="pending")
 
+# ===== 查询当前用户的历史审查记录 =====
+@router.get("/history", response_model=ReviewHistoryResponse)
+async def list_review_history(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    status: Literal["pending", "processing", "completed", "failed"] | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    current_user: UserRecord = Depends(get_current_user),
+):
+    reviews, total = await list_reviews_for_user(
+        db=db,
+        user_id=current_user.id,
+        page=page,
+        page_size=page_size,
+        status=status,
+    )
+    items = [
+        ReviewHistoryItem(
+            review_id=review.id,
+            original_filename=review.original_filename,
+            status=review.status,
+            progress=float(review.progress or 0.0),
+            created_at=review.created_at,
+            updated_at=review.updated_at,
+            risk_count=len(review.risk_findings or []),
+            suggestion_count=len(review.suggestions or []),
+        )
+        for review in reviews
+    ]
+    pages = (total + page_size - 1) // page_size if total else 0
+    return ReviewHistoryResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        pages=pages,
+    )
+
+
 # ===== 查进度接口 =====
 @router.get("/{review_id}", response_model=ReviewDetailResponse)
 async def get_review(
@@ -94,7 +145,7 @@ async def get_review(
     db: AsyncSession = Depends(get_db),
     current_user: UserRecord = Depends(get_current_user)
 ):
-    review = await get_review_by_id(db, review_id)
+    review = await get_review_by_id_for_user(db, review_id, current_user.id)
     if not review:
         raise HTTPException(status_code=404, detail="找不到审查记录")
     return review
@@ -106,7 +157,7 @@ async def download_report(
     db: AsyncSession = Depends(get_db),
     current_user: UserRecord = Depends(get_current_user)
 ):
-    review = await get_review_by_id(db, review_id)
+    review = await get_review_by_id_for_user(db, review_id, current_user.id)
     if not review:
         raise HTTPException(status_code=404, detail="找不到审查记录")
         
